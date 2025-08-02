@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>URL Shortener - Landing Page</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f7f7f7;
+        }
+        .navbar {
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            background: #222;
+            padding: 16px 32px;
+        }
+        .navbar button {
+            margin-right: 16px;
+            padding: 10px 24px;
+            border: none;
+            border-radius: 4px;
+            background: #4CAF50;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .navbar button.signup {
+            background: #2196F3;
+        }
+        .navbar button:hover {
+            opacity: 0.9;
+        }
+        .container {
+            text-align: center;
+            margin-top: 100px;
+        }
+        h1 {
+            color: #222;
+            font-size: 2.5rem;
+        }
+        p {
+            color: #555;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <button onclick="location.href='/login'">Login</button>
+        <button class="signup" onclick="location.href='/signup'">Signup</button>
+    </div>
+    <div class="container">
+        <h1>Welcome to URL Shortener</h1>
+        <p>Shorten your links easily and manage them efficiently.</p>
+    </div>
+</body>
+</html>

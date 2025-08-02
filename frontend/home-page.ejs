@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f9f9f9;
+            margin: 0;
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            color: #444;
+            margin-top: 40px;
+        }
+
+        .welcome {
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+
+        form, .logout-container {
+            margin: 20px auto;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        ul {
+            list-style-type: none;
+            padding: 0;
+            margin-top: 20px;
+        }
+
+        li {
+            background: white;
+            padding: 10px;
+            margin: 10px auto;
+            max-width: 600px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        li a {
+            text-decoration: none;
+            color: #007bff;
+        }
+
+        li a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Home Page</h1>
+
+    <div class="welcome">
+        Hi <%= username %>! 👋<br>
+        Here are your short URLs:
+    </div>
+
+    <form action="/create-short-url" method="POST">
+        <input type="hidden" name="username" value="<%= username %>">
+        <button type="submit">➕ Create Short URL</button>
+    </form>
+
+    <div class="logout-container">
+        <form action="/logout" method="POST">
+            <button type="submit">Logout</button>
+        </form>
+    </div>
+
+    <% if (urls && urls.length > 0) { %>
+        <h2>Your Short URLs:</h2>
+        <ul>
+            <% urls.forEach(url => { %>
+                <li>
+                    <a href="/<%= url.short_url %>" target="_blank"><%= url.original_url %></a><br>
+                    <small>localhost:3000/<%= url.short_url %></small>
+                </li>
+            <% }) %>
+        </ul>
+    <% } else { %>
+        <p>No short URLs found. Click "Create Short URL" to make one!</p>
+    <% } %>
+</body>
+</html>
+
