@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>delete url</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            background: #fff;
+            max-width: 400px;
+            margin: 60px auto;
+            padding: 30px 40px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        p {
+            text-align: center;
+            color: #555;
+        }
+        form {
+            margin-top: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #222;
+        }
+        select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            margin-bottom: 20px;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #e74c3c;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Delete URL</h1>
+        <p>hi <%= username %></p>
+        <form action="/delete-url-action" method="POST">
+            <input type="hidden" name="username" value="<%= username %>">
+            <div>
+                <label for="oldShortUrl">Short URL to Delete:</label>
+                <select name="oldShortUrl" id="oldShortUrlSelect" required>
+                    <% if (Array.isArray(urls) && urls.length > 0) { %>
+                        <% urls.forEach(function(url) { %>
+                            <option value="<%= url.short_url %>"><%= url.short_url %></option>
+                        <% }); %>
+                    <% } else { %>
+                        <option disabled selected>No URLs available</option>
+                    <% } %>
+                </select>
+            </div>
+            <button type="submit" >Delete URL</button>
+        </form>
+    </div>
+</body>
+</html>

@@ -84,6 +84,14 @@
         <input type="hidden" name="username" value="<%= username %>">
         <button type="submit">➕ Create Short URL</button>
     </form>
+    <form action="/update-short-url" method="POST">
+        <input type="hidden" name="username" value="<%= username %>">
+        <button type="submit">✏️ Update Short URL</button>
+    </form>
+    <form action="/delete-url" method="POST">
+        <input type="hidden" name="username" value="<%= username %>">
+        <button type="submit">🗑️ Delete Short URL</button>
+    </form>
 
     <div class="logout-container">
         <form action="/logout" method="POST">

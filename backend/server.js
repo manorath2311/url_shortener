@@ -231,3 +231,78 @@ app.post('/home', (req, res) => {
             res.status(500).json({ message: 'Internal server error' });
         });
 }); 
+
+app.post('/update-short-url', async (req, res) => {
+    const rex = path.join(__dirname, '../frontend/update-short-url.ejs');
+    const username=req.body.username;
+    const result = await pool.query('select * from urls where username=$1', [username]);
+    res.render(rex, { title: 'Update Short URL', username: username, urls: result.rows });
+});
+
+app.post('/update-url', async (req, res) => {
+    try {
+        const { oldShortUrl, newShortUrl, username } = req.body;
+        if (!oldShortUrl || !newShortUrl || !username) {
+            return res.status(400).send('Missing required fields');
+        }
+        const existing = await pool.query(
+            'SELECT * FROM urls WHERE short_url = $1 ',
+            [newShortUrl]
+        );
+        if (existing.rows.length > 0) {
+            return res.status(409).send('New Short URL already exists');
+        }
+        await pool.query(
+            'UPDATE urls SET short_url = $1 WHERE short_url = $2 AND username = $3',
+            [newShortUrl, oldShortUrl, username]
+        );
+        const urls = await pool.query(
+            'SELECT * FROM urls WHERE username = $1',
+            [username]
+        );
+        res.render(path.join(__dirname, '../frontend/update.ejs'), {
+            title: 'Update Short URL',
+            username: username,
+            urls: urls.rows 
+        }); 
+    } catch (err) {
+        console.error('Error updating URL', err.stack);
+        res.status(500).send('Internal Server Error');
+    }
+});
+
+app.post('/delete-url', async (req, res) => {
+    const rex = path.join(__dirname, '../frontend/delete_url.ejs');
+    try {
+        const result = await pool.query('select * from urls where username=$1', [req.body.username]);
+        res.render(rex, { title: 'Delete Short URL', username: req.body.username, urls: result.rows });
+    } catch (err) {
+        console.error('Error fetching URLs:', err);
+        res.status(500).json({ message: 'Internal server error' });
+    }
+});
+
+app.post('/delete-url-action', async (req, res) => {
+    try {
+        const { oldShortUrl, username } = req.body;
+        if (!oldShortUrl || !username) {
+            return res.status(400).send('Missing required fields');
+        }
+        await pool.query(
+            'DELETE FROM urls WHERE short_url = $1 AND username = $2',
+            [oldShortUrl, username]
+        );
+        const urls = await pool.query(
+            'SELECT * FROM urls WHERE username = $1',
+            [username] 
+        );
+        res.render(path.join(__dirname, '../frontend/delete.ejs'), {
+            title: 'Delete Short URL',
+            username: username,
+            urls: urls.rows  
+        }); 
+    } catch (err) {
+        console.error('Error deleting URL', err.stack);
+        res.status(500).send('Internal Server Error');
+    }
+});
