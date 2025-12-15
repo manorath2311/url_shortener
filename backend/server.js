@@ -114,18 +114,18 @@ app.post('/login', async (req, res) => {
             return res.status(401).json({ message: 'Invalid credentials' });
         }
         
-        // Check if password is hashed (starts with $2a$ or $2b$ for bcrypt) or plain-text
+     
         const storedPassword = result.rows[0].password;
         let validPassword = false;
         
         if (storedPassword.startsWith('$2a$') || storedPassword.startsWith('$2b$')) {
-            // Password is hashed, use bcrypt compare
+ 
             validPassword = await bcrypt.compare(password, storedPassword);
         } else {
-            // Password is plain-text (old user), compare directly
+            
             validPassword = (password === storedPassword);
             
-            // Optional: Update to hashed password for this user
+
             if (validPassword) {
                 const hashedPassword = await bcrypt.hash(password, 10);
                 await pool.query('UPDATE login SET password = $1 WHERE username = $2', [hashedPassword, email]);
