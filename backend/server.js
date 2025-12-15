@@ -2,6 +2,9 @@ import express from 'express';
 import pkg from 'pg';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import cookieParser from 'cookie-parser';
 const { Pool } = pkg;
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -22,6 +25,25 @@ pool.connect()
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// JWT Authentication Middleware
+const authenticateToken = (req, res, next) => {
+    const token = req.cookies.token;
+    
+    if (!token) {
+        return res.redirect('/login');
+    }
+    
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+        next();
+    } catch (err) {
+        res.clearCookie('token');
+        return res.redirect('/login');
+    }
+};
   
 app.get('/', async (req, res) => {
   
@@ -86,21 +108,51 @@ app.get('/signup', (req, res) => {
 app.post('/login', async (req, res) => {
     const { email, password } = req.body;
     try {
-        const result = await pool.query('SELECT * FROM login WHERE username = $1 AND password = $2', [email, password]);
-        if (result.rows.length > 0) {
-            //res.status(200).json({ message: 'Login successful' });
-            const rex = path.join(__dirname, '../frontend/home-page.ejs');
-            pool.query('select * from urls where username=$1', [email])
-                .then(result => {
-                    res.render(rex, { title: 'Home Page', username: email, urls: result.rows });
-                })
-                .catch(err => {
-                    console.error('Error fetching URLs:', err);
-                    res.status(500).json({ message: 'Internal server error' });
-                });
-        } else {
-            res.status(401).json({ message: 'Invalid username or password' });
+        const result = await pool.query('SELECT * FROM login WHERE username = $1', [email]);
+        
+        if (result.rows.length === 0) {
+            return res.status(401).json({ message: 'Invalid credentials' });
         }
+        
+        // Check if password is hashed (starts with $2a$ or $2b$ for bcrypt) or plain-text
+        const storedPassword = result.rows[0].password;
+        let validPassword = false;
+        
+        if (storedPassword.startsWith('$2a$') || storedPassword.startsWith('$2b$')) {
+            // Password is hashed, use bcrypt compare
+            validPassword = await bcrypt.compare(password, storedPassword);
+        } else {
+            // Password is plain-text (old user), compare directly
+            validPassword = (password === storedPassword);
+            
+            // Optional: Update to hashed password for this user
+            if (validPassword) {
+                const hashedPassword = await bcrypt.hash(password, 10);
+                await pool.query('UPDATE login SET password = $1 WHERE username = $2', [hashedPassword, email]);
+            }
+        }
+        
+        if (!validPassword) {
+            return res.status(401).json({ message: 'Invalid credentials' });
+        }
+        
+        // Generate JWT token
+        const token = jwt.sign(
+            { username: email, name: result.rows[0].name },
+            process.env.JWT_SECRET,
+            { expiresIn: '24h' }
+        );
+        
+        // Set cookie
+        res.cookie('token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            maxAge: 24 * 60 * 60 * 1000 // 24 hours
+        });
+        
+        const urls = await pool.query('SELECT * FROM urls WHERE username = $1', [email]);
+        const rex = path.join(__dirname, '../frontend/home-page.ejs');
+        res.render(rex, { title: 'Home Page', username: email, urls: urls.rows });
     } catch (err) {
         console.error('Error during login', err.stack);
         res.status(500).json({ message: 'Internal server error' });
@@ -108,27 +160,23 @@ app.post('/login', async (req, res) => {
 });
 
 app.post('/signup', async (req, res) => {
-    const { email, name,age, password } = req.body;
+    const { email, name, age, password } = req.body;
     try {
         const userCheck = await pool.query('SELECT * FROM login WHERE username = $1', [email]);
         if (userCheck.rows.length > 0) {
             return res.status(409).json({ message: 'User already exists with this email' });
         }
         
-        const result = await pool.query(
-            'INSERT INTO login (username, name, age, password) VALUES ($1, $2, $3, $4) RETURNING *',
-            [email, name, age, password]
+        // Hash password with bcrypt
+        const hashedPassword = await bcrypt.hash(password, 10);
+        
+        await pool.query(
+            'INSERT INTO login (username, name, age, password) VALUES ($1, $2, $3, $4)',
+            [email, name, age, hashedPassword]
         );
 
-        // res.status(201).json({
-        //     message: 'User created successfully',
-        //     user: result.rows[0]
-        // });
-        const rex= path.join(__dirname, '../frontend/login.ejs');
+        const rex = path.join(__dirname, '../frontend/login.ejs');
         res.render(rex, { title: 'Login' });
-        //add pop-up message for successful signup 
-        //res.status(200).json({ message: 'Signup successful, please login' });    
-
     } catch (err) {
         console.error('Error during signup', err.stack);
         res.status(500).json({ message: 'Internal server error' });
@@ -145,9 +193,10 @@ pool.query('select * from login')
  
     
 
-app.post('/shorten', async (req, res) => {
+app.post('/shorten', authenticateToken, async (req, res) => {
     try {
-        const { originalurl, customurl, username } = req.body;
+        const { originalurl, customurl } = req.body;
+        const username = req.user.username;
 
         if (!originalurl || !customurl || !username) {
             return res.status(400).send('Missing required fields');
@@ -186,9 +235,9 @@ app.post('/shorten', async (req, res) => {
 });
 
 
-app.post('/create-short-url', (req, res) => {
+app.post('/create-short-url', authenticateToken, (req, res) => {
     const rex = path.join(__dirname, '../frontend/create-short-url.ejs');
-    res.render(rex, { title: 'Create Short URL', username: req.body.username });
+    res.render(rex, { title: 'Create Short URL', username: req.user.username });
 });
  
 pool.query('select * from urls')
@@ -216,15 +265,16 @@ app.get('/:shortUrl', async (req, res) => {
 });
 
 app.post('/logout', (req, res) => {
-  
+    res.clearCookie('token');
     res.redirect('/');
 });
 
-app.post('/home', (req, res) => {
+app.post('/home', authenticateToken, (req, res) => {
     const rex = path.join(__dirname, '../frontend/home-page.ejs');
-    const urls= pool.query('select * from urls where username=$1', [req.body.username])
+    const username = req.user.username;
+    pool.query('select * from urls where username=$1', [username])
         .then(result => {
-            res.render(rex, { title: 'Home Page', username: req.body.username, urls: result.rows });
+            res.render(rex, { title: 'Home Page', username: username, urls: result.rows });
         })
         .catch(err => {
             console.error('Error fetching URLs:', err);
@@ -232,17 +282,18 @@ app.post('/home', (req, res) => {
         });
 }); 
 
-app.post('/update-short-url', async (req, res) => {
+app.post('/update-short-url', authenticateToken, async (req, res) => {
     const rex = path.join(__dirname, '../frontend/update-short-url.ejs');
-    const username=req.body.username;
+    const username = req.user.username;
     const result = await pool.query('select * from urls where username=$1', [username]);
     res.render(rex, { title: 'Update Short URL', username: username, urls: result.rows });
 });
 
-app.post('/update-url', async (req, res) => {
+app.post('/update-url', authenticateToken, async (req, res) => {
     try {
-        const { oldShortUrl, newShortUrl, username } = req.body;
-        if (!oldShortUrl || !newShortUrl || !username) {
+        const { oldShortUrl, newShortUrl } = req.body;
+        const username = req.user.username;
+        if (!oldShortUrl || !newShortUrl) {
             return res.status(400).send('Missing required fields');
         }
         const existing = await pool.query(
@@ -271,21 +322,23 @@ app.post('/update-url', async (req, res) => {
     }
 });
 
-app.post('/delete-url', async (req, res) => {
+app.post('/delete-url', authenticateToken, async (req, res) => {
     const rex = path.join(__dirname, '../frontend/delete_url.ejs');
     try {
-        const result = await pool.query('select * from urls where username=$1', [req.body.username]);
-        res.render(rex, { title: 'Delete Short URL', username: req.body.username, urls: result.rows });
+        const username = req.user.username;
+        const result = await pool.query('select * from urls where username=$1', [username]);
+        res.render(rex, { title: 'Delete Short URL', username: username, urls: result.rows });
     } catch (err) {
         console.error('Error fetching URLs:', err);
         res.status(500).json({ message: 'Internal server error' });
     }
 });
 
-app.post('/delete-url-action', async (req, res) => {
+app.post('/delete-url-action', authenticateToken, async (req, res) => {
     try {
-        const { oldShortUrl, username } = req.body;
-        if (!oldShortUrl || !username) {
+        const { oldShortUrl } = req.body;
+        const username = req.user.username;
+        if (!oldShortUrl) {
             return res.status(400).send('Missing required fields');
         }
         await pool.query(
